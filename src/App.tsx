@@ -5,9 +5,11 @@ import StartScreen from './components/StartScreen';
 import SubwayMap from './components/SubwayMap';
 import WordOverlay from './components/WordOverlay';
 import TypingBar from './components/TypingBar';
-import ResultModal from './components/ResultModal';
+import ResultModal, { type FinalStats } from './components/ResultModal';
 import useTimer from './hooks/useTimer';
 import { formatClock } from './utils/format';
+import { saveRecord, type RecordResult } from './utils/records';
+import { playBrake } from './utils/sound';
 import type { GamePhase } from './types';
 
 /**
@@ -35,6 +37,14 @@ export default function App() {
   /** 현재 단어 몫으로 입력된 부분만 조립해 보여주는 표시용 텍스트 */
   const [displayText, setDisplayText] = useState('');
   const [typoCount, setTypoCount] = useState(0);
+  /** 잘못 입력한 자모 수 (정확도 계산용) */
+  const [wrongStrokes, setWrongStrokes] = useState(0);
+  /** 무오타 연속 클리어 콤보. 2 이상이면 급행(부스터) 모드 */
+  const [combo, setCombo] = useState(0);
+  /** 완주 시점에 확정하는 최종 기록 */
+  const [finalStats, setFinalStats] = useState<FinalStats | null>(null);
+  /** 완주 시 저장한 최고 기록 갱신 결과 */
+  const [recordInfo, setRecordInfo] = useState<RecordResult | null>(null);
   /** 가상 키보드를 제외한 실제 보이는 뷰포트 높이(px). null이면 h-dvh 폴백 */
   const [viewportH, setViewportH] = useState<number | null>(null);
 
@@ -43,6 +53,10 @@ export default function App() {
   /** 완성한 단어들이 소비한 자모 개수 (입력 스트림에서의 경계) */
   const consumedRef = useRef(0);
   const prevErrorRef = useRef(false);
+  /** 현재 단어를 입력하는 동안 오타가 있었는지 (콤보 판정) */
+  const wordErrorRef = useRef(false);
+  /** 직전 이벤트의 자모 스트림 길이 (오입력 자모 수 집계용) */
+  const prevLenRef = useRef(0);
   const { elapsed, start, stop, reset } = useTimer();
 
   // 루트 높이를 visualViewport에 맞추고, 브라우저가 포커스된 입력창을
@@ -72,6 +86,7 @@ export default function App() {
   const stations = route?.stations ?? [];
   const color = route?.color ?? '#00b140';
   const targetWord = stations[targetIndex] ?? '';
+  const express = combo >= 2;
 
   /** 목표 역 이름의 자모 배열 (예: '대구' -> ['ㄷ','ㅐ','ㄱ','ㅜ']) */
   const targetJamos = useMemo(
@@ -87,6 +102,17 @@ export default function App() {
   const fraction = targetJamos.length > 0 ? matched / targetJamos.length : 0;
   const trainPos = finished ? stations.length - 1 : targetIndex - 1 + fraction;
   const arrivedCount = finished ? stations.length - 1 : targetIndex - 1;
+
+  // 실시간 타속(자모 기준 타/분)·정확도. 시작 직후 1초는 0으로 표시(수치 폭주 방지)
+  const correctJamos = consumedRef.current + matched;
+  const cpm =
+    phase === 'playing' && elapsed >= 1000
+      ? Math.round(correctJamos / (elapsed / 60000))
+      : 0;
+  const accuracy =
+    correctJamos + wrongStrokes > 0
+      ? Math.round((correctJamos / (correctJamos + wrongStrokes)) * 100)
+      : 100;
 
   const handleChange = (raw: string) => {
     if (phase === 'finished' || stations.length === 0) return;
@@ -134,16 +160,53 @@ export default function App() {
     const cur = all.slice(consumed);
     const errored = !done && m < cur.length;
 
-    // 오타 카운트: 정상 → 오류로 전환되는 순간에만 1회 집계
-    if (errored && !prevErrorRef.current) setTypoCount((c) => c + 1);
+    // ── 통계·연출 계측 (매칭 알고리즘과 독립) ──
+    if (errored) {
+      wordErrorRef.current = true;
+      // 스트림이 길어진 채 오류면 그만큼 오입력 자모로 집계
+      if (all.length > prevLenRef.current) {
+        setWrongStrokes((w) => w + (all.length - prevLenRef.current));
+      }
+    }
+    prevLenRef.current = all.length;
+
+    // 오타 카운트: 정상 → 오류로 전환되는 순간에만 1회 집계 + 브레이크 연출
+    if (errored && !prevErrorRef.current) {
+      setTypoCount((c) => c + 1);
+      setCombo(0);
+      playBrake();
+    }
     prevErrorRef.current = errored;
+
+    // 콤보: 이번 이벤트로 완성한 역 수 (무오타면 적립, 오타 있었으면 리셋)
+    const wordsCompleted = idx - targetIndex + (done ? 1 : 0);
+    if (wordsCompleted > 0) {
+      if (wordErrorRef.current) setCombo(0);
+      else setCombo((c) => c + wordsCompleted);
+      wordErrorRef.current = false;
+    }
 
     setMatched(done ? 0 : m);
     setHasError(errored);
     setDisplayText(done ? '' : Hangul.assemble(cur));
     if (idx !== targetIndex) setTargetIndex(idx);
+
     if (done) {
-      stop();
+      // 최종 기록은 stop()의 반환값으로 확정 (state는 비동기라 부정확)
+      const finalMs = stop();
+      const totalJamos = consumed;
+      const finalCpm =
+        finalMs > 0 ? Math.round(totalJamos / (finalMs / 60000)) : 0;
+      const finalAcc =
+        totalJamos + wrongStrokes > 0
+          ? Math.round((totalJamos / (totalJamos + wrongStrokes)) * 100)
+          : 100;
+      setFinalStats({ timeMs: finalMs, cpm: finalCpm, accuracy: finalAcc });
+      if (route) {
+        setRecordInfo(
+          saveRecord(`${route.lineId}:${route.directionLabel}`, finalMs, finalCpm),
+        );
+      }
       setPhase('finished');
       inputRef.current?.blur(); // 결과 모달을 위해 키보드 내림
     }
@@ -157,8 +220,14 @@ export default function App() {
     setHasError(false);
     setDisplayText('');
     setTypoCount(0);
+    setWrongStrokes(0);
+    setCombo(0);
+    setFinalStats(null);
+    setRecordInfo(null);
     consumedRef.current = 0;
     prevErrorRef.current = false;
+    wordErrorRef.current = false;
+    prevLenRef.current = 0;
     // 게임이 진행 중이 아닌 시점이므로 이때만 DOM 값을 직접 비운다
     if (inputRef.current) inputRef.current.value = '';
   };
@@ -184,10 +253,6 @@ export default function App() {
     resetGame();
     setPhase('select');
   };
-
-  const routeLabel = route
-    ? `${route.regionName} ${route.lineName} · ${route.directionLabel}`
-    : '';
 
   return (
     <div
@@ -243,6 +308,9 @@ export default function App() {
               targetIndex={targetIndex}
               playing={phase === 'playing'}
               finished={finished}
+              express={express}
+              combo={combo}
+              errorTick={typoCount}
             />
           </div>
 
@@ -261,19 +329,20 @@ export default function App() {
             hasError={hasError}
             displayText={displayText}
             color={color}
+            cpm={cpm}
+            accuracy={accuracy}
+            combo={combo}
             onChange={handleChange}
             inputRef={inputRef}
           />
 
-          {/* ── 게임 결과 ── */}
+          {/* ── 게임 결과: 승차권 카드 ── */}
           <ResultModal
             open={finished}
-            timeMs={elapsed}
-            stationCount={stations.length - 1}
+            route={route}
+            stats={finalStats}
+            record={recordInfo}
             typoCount={typoCount}
-            lastStation={stations[stations.length - 1] ?? ''}
-            routeLabel={routeLabel}
-            color={color}
             onRetry={handleRetry}
             onChangeRoute={handleBackToSelect}
           />

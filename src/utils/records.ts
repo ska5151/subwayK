@@ -1,0 +1,53 @@
+/** 브라우저 localStorage 기반 개인 최고 기록 (DB 없음) */
+
+export interface BestRecord {
+  /** 최단 클리어 시간 (ms) */
+  timeMs: number;
+  /** 최고 평균 타속 (타/분) */
+  cpm: number;
+}
+
+export interface RecordResult {
+  newTime: boolean;
+  newCpm: boolean;
+  best: BestRecord;
+}
+
+const KEY = 'subwayk-records:v1';
+
+function loadAll(): Record<string, BestRecord> {
+  try {
+    const raw = localStorage.getItem(KEY);
+    return raw ? (JSON.parse(raw) as Record<string, BestRecord>) : {};
+  } catch {
+    // 시크릿 모드 등 접근 불가 환경
+    return {};
+  }
+}
+
+/** 경로(노선 id + 방면)의 저장된 최고 기록. 없으면 null */
+export function getRecord(routeKey: string): BestRecord | null {
+  return loadAll()[routeKey] ?? null;
+}
+
+/** 완주 기록을 저장하고, 어떤 항목이 갱신됐는지 반환 */
+export function saveRecord(
+  routeKey: string,
+  timeMs: number,
+  cpm: number,
+): RecordResult {
+  const all = loadAll();
+  const prev = all[routeKey];
+  const newTime = !prev || timeMs < prev.timeMs;
+  const newCpm = !prev || cpm > prev.cpm;
+  const best: BestRecord = {
+    timeMs: newTime || !prev ? timeMs : prev.timeMs,
+    cpm: newCpm || !prev ? cpm : prev.cpm,
+  };
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...all, [routeKey]: best }));
+  } catch {
+    // 저장 실패는 무시 (기록 표시는 계속 동작)
+  }
+  return { newTime, newCpm, best };
+}

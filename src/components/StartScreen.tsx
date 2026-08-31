@@ -5,6 +5,8 @@ import {
   getLineBadge,
   type Route,
 } from '../data/subway';
+import { getRecord } from '../utils/records';
+import { formatKorean } from '../utils/format';
 
 interface StartScreenProps {
   onStart: (route: Route) => void;
@@ -39,6 +41,7 @@ export default function StartScreen({ onStart }: StartScreenProps) {
   const handleStart = () => {
     onStart({
       regionName: region.name,
+      lineId: line.id,
       lineName: line.name,
       color: line.color,
       directionLabel: direction.label,
@@ -48,6 +51,7 @@ export default function StartScreen({ onStart }: StartScreenProps) {
 
   const first = direction.stations[0];
   const last = direction.stations[direction.stations.length - 1];
+  const best = getRecord(`${line.id}:${direction.label}`);
 
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-gradient-to-b from-sky-100 via-sky-50 to-white px-6 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -116,20 +120,27 @@ export default function StartScreen({ onStart }: StartScreenProps) {
         </label>
       </div>
 
-      {/* 선택한 경로 요약 */}
-      <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl bg-white/80 px-4 py-3 text-sm shadow-sm">
-        <span
-          className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[13px] font-bold text-white"
-          style={{ backgroundColor: line.color }}
-        >
-          {getLineBadge(line)}
-        </span>
-        <span className="font-bold text-slate-700">
-          {first} → {last}
-        </span>
-        <span className="text-slate-400">
-          {direction.stations.length}개 역{line.loop ? ' · 순환' : ''}
-        </span>
+      {/* 선택한 경로 요약 + 내 최고 기록 */}
+      <div className="mt-5 rounded-2xl bg-white/80 px-4 py-3 text-sm shadow-sm">
+        <div className="flex items-center justify-center gap-2">
+          <span
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[13px] font-bold text-white"
+            style={{ backgroundColor: line.color }}
+          >
+            {getLineBadge(line)}
+          </span>
+          <span className="font-bold text-slate-700">
+            {first} → {last}
+          </span>
+          <span className="text-slate-400">
+            {direction.stations.length}개 역{line.loop ? ' · 순환' : ''}
+          </span>
+        </div>
+        <p className="mt-1.5 text-center text-xs text-slate-400">
+          {best
+            ? `🏆 내 최고 기록 ${formatKorean(best.timeMs)} · ${best.cpm}타/분`
+            : '아직 기록이 없어요 — 첫 완주에 도전해 보세요!'}
+        </p>
       </div>
 
       {/* 게임 시작 버튼 */}

@@ -8,6 +8,12 @@ interface TypingBarProps {
   displayText: string;
   /** 노선 색 */
   color: string;
+  /** 실시간 평균 타속 (타/분, 자모 기준) */
+  cpm: number;
+  /** 실시간 정확도 (%) */
+  accuracy: number;
+  /** 무오타 연속 클리어 콤보 */
+  combo: number;
   onChange: (raw: string) => void;
   inputRef: RefObject<HTMLInputElement | null>;
 }
@@ -23,6 +29,9 @@ export default function TypingBar({
   hasError,
   displayText,
   color,
+  cpm,
+  accuracy,
+  combo,
   onChange,
   inputRef,
 }: TypingBarProps) {
@@ -68,17 +77,27 @@ export default function TypingBar({
         />
       </div>
 
-      {/* 상태 힌트 */}
+      {/* 상태 힌트 / 실시간 타속·정확도 */}
       <p
-        className={`mt-0.5 h-4 text-center text-[11px] ${hasError ? 'font-semibold text-red-500' : 'text-slate-400'}`}
+        className={`mt-0.5 h-4 text-center text-[11px] tabular-nums ${hasError ? 'font-semibold text-red-500' : 'text-slate-400'}`}
       >
-        {phase === 'ready'
-          ? '첫 글자를 입력하면 열차가 출발하고 타이머가 시작됩니다'
-          : hasError
-            ? '오타예요! 지우고 다시 입력하세요'
-            : phase === 'playing'
-              ? '역 이름을 완성하면 다음 역으로 이동합니다'
-              : ''}
+        {phase === 'ready' ? (
+          '첫 글자를 입력하면 열차가 출발하고 타이머가 시작됩니다'
+        ) : hasError ? (
+          '🚨 오타! 지우고 다시 입력하세요'
+        ) : phase === 'playing' ? (
+          <>
+            ⚡ <b className="text-slate-600">{cpm}</b>타/분 · 정확도{' '}
+            <b className="text-slate-600">{accuracy}%</b>
+            {combo >= 2 ? (
+              <b style={{ color }}> · 🚄급행 ×{combo}</b>
+            ) : combo === 1 ? (
+              ' · 콤보 1'
+            ) : null}
+          </>
+        ) : (
+          ''
+        )}
       </p>
     </div>
   );

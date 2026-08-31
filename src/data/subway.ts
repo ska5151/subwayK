@@ -46,6 +46,8 @@ export interface Direction {
 /** 시작 화면에서 확정된 게임 경로 */
 export interface Route {
   regionName: string;
+  /** 최고 기록 저장 키에 쓰는 노선 id */
+  lineId: string;
   lineName: string;
   color: string;
   directionLabel: string;

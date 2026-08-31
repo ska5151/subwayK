@@ -5,20 +5,37 @@ interface TrainProps {
   moving: boolean;
   /** 노선 색 (차체 색) */
   color: string;
+  /** 급행(부스터) 모드 — 전조등이 밝아지고 진동이 빨라진다 */
+  express: boolean;
 }
 
 /** 오른쪽을 향해 달리는 열차 (측면 뷰 SVG) */
-export default function Train({ moving, color }: TrainProps) {
+export default function Train({ moving, color, express }: TrainProps) {
   return (
     <motion.div
       animate={moving ? { y: [0, -1.5, 0.5, 0] } : { y: 0 }}
       transition={
         moving
-          ? { duration: 0.4, repeat: Infinity, ease: 'easeInOut' }
+          ? {
+              duration: express ? 0.22 : 0.4,
+              repeat: Infinity,
+              ease: 'easeInOut',
+            }
           : { duration: 0.2 }
       }
     >
       <svg width="76" height="43" viewBox="0 0 184 104" fill="none">
+        {/* 급행 모드: 전조등 빛줄기 */}
+        {express && (
+          <>
+            <polygon
+              points="176,58 184,50 184,78 176,74"
+              fill="#ffe066"
+              opacity="0.5"
+            />
+            <circle cx="172" cy="66" r="11" fill="#ffe066" opacity="0.35" />
+          </>
+        )}
         {/* 바닥 그림자 */}
         <ellipse cx="92" cy="98" rx="78" ry="6" fill="#000" opacity="0.08" />
         {/* 차체 */}
@@ -36,7 +53,12 @@ export default function Train({ moving, color }: TrainProps) {
         <rect x="66" y="26" width="36" height="26" rx="6" fill="#d9f2ff" />
         <rect x="112" y="26" width="40" height="26" rx="6" fill="#d9f2ff" />
         {/* 전조등 */}
-        <circle cx="172" cy="66" r="5" fill="#ffe066" />
+        <circle
+          cx="172"
+          cy="66"
+          r={express ? 6.5 : 5}
+          fill={express ? '#fff3b0' : '#ffe066'}
+        />
         {/* 출입문 라인 */}
         <line
           x1="61" y1="18" x2="61" y2="60"
