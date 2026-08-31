@@ -109,9 +109,10 @@ export default function App() {
     phase === 'playing' && elapsed >= 1000
       ? Math.round(correctJamos / (elapsed / 60000))
       : 0;
+  // floor: 오입력이 1개라도 있으면 반올림으로 100%가 되지 않도록 보장
   const accuracy =
     correctJamos + wrongStrokes > 0
-      ? Math.round((correctJamos / (correctJamos + wrongStrokes)) * 100)
+      ? Math.floor((correctJamos / (correctJamos + wrongStrokes)) * 100)
       : 100;
 
   const handleChange = (raw: string) => {
@@ -161,12 +162,13 @@ export default function App() {
     const errored = !done && m < cur.length;
 
     // ── 통계·연출 계측 (매칭 알고리즘과 독립) ──
+    // 델타를 상수로 먼저 확정한다: 업데이터 함수는 나중에 실행될 수 있어
+    // 그 안에서 ref를 읽으면 아래의 동기 갱신 이후 값(차이 0)을 보게 된다.
+    const grew = all.length - prevLenRef.current;
     if (errored) {
       wordErrorRef.current = true;
       // 스트림이 길어진 채 오류면 그만큼 오입력 자모로 집계
-      if (all.length > prevLenRef.current) {
-        setWrongStrokes((w) => w + (all.length - prevLenRef.current));
-      }
+      if (grew > 0) setWrongStrokes((w) => w + grew);
     }
     prevLenRef.current = all.length;
 
@@ -199,7 +201,7 @@ export default function App() {
         finalMs > 0 ? Math.round(totalJamos / (finalMs / 60000)) : 0;
       const finalAcc =
         totalJamos + wrongStrokes > 0
-          ? Math.round((totalJamos / (totalJamos + wrongStrokes)) * 100)
+          ? Math.floor((totalJamos / (totalJamos + wrongStrokes)) * 100)
           : 100;
       setFinalStats({ timeMs: finalMs, cpm: finalCpm, accuracy: finalAcc });
       if (route) {
