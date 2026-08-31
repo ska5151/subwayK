@@ -29,8 +29,11 @@ export default function App() {
   const [phase, setPhase] = useState<GamePhase>('select');
   /** 시작 화면에서 선택한 경로 (지역·호선·방면) */
   const [route, setRoute] = useState<Route | null>(null);
-  /** 지금 입력해야 하는(=이동 목표) 역 인덱스. 기점에서 출발하므로 1부터 시작 */
-  const [targetIndex, setTargetIndex] = useState(1);
+  /**
+   * 지금 입력해야 하는 역 인덱스. 0(출발 역)부터 시작 —
+   * 출발 역 이름을 입력하는 동안은 승객이 역으로 걸어가는 '탑승 단계'다.
+   */
+  const [targetIndex, setTargetIndex] = useState(0);
   /** 현재 단어에서 앞에서부터 일치한 자모 개수 */
   const [matched, setMatched] = useState(0);
   const [hasError, setHasError] = useState(false);
@@ -96,12 +99,20 @@ export default function App() {
 
   /**
    * 열차 위치 (역 단위 실수).
-   * 자모 하나를 맞힐 때마다 다음 역을 향해 비례 전진하고,
+   * 탑승 단계(targetIndex 0)에는 열차가 출발 역에 정차해 있고 승객이 걸어간다.
+   * 이후에는 자모 하나를 맞힐 때마다 다음 역을 향해 비례 전진하고,
    * 역 이름을 완성하는 순간 정확히 다음 역에 도착한다.
    */
+  const boarding = !finished && targetIndex === 0;
   const fraction = targetJamos.length > 0 ? matched / targetJamos.length : 0;
-  const trainPos = finished ? stations.length - 1 : targetIndex - 1 + fraction;
-  const arrivedCount = finished ? stations.length - 1 : targetIndex - 1;
+  const trainPos = finished
+    ? stations.length - 1
+    : boarding
+      ? 0
+      : targetIndex - 1 + fraction;
+  /** 출발 역 입력 진행도 (승객 걷기 위치) */
+  const personProgress = boarding ? fraction : 1;
+  const arrivedCount = finished ? stations.length : targetIndex;
 
   // 실시간 타속(자모 기준 타/분)·정확도. 시작 직후 1초는 0으로 표시(수치 폭주 방지)
   const correctJamos = consumedRef.current + matched;
@@ -217,7 +228,7 @@ export default function App() {
   /** 게임 상태 초기화 (경로는 유지) */
   const resetGame = () => {
     reset();
-    setTargetIndex(1);
+    setTargetIndex(0);
     setMatched(0);
     setHasError(false);
     setDisplayText('');
@@ -293,7 +304,7 @@ export default function App() {
             </div>
             <div className="flex items-center gap-2 text-sm text-slate-600">
               <span className="font-medium">
-                🚉 {arrivedCount}/{stations.length - 1}
+                🚉 {arrivedCount}/{stations.length}
               </span>
               <span className="rounded-lg bg-white/80 px-2 py-0.5 font-mono font-semibold tabular-nums shadow-sm">
                 {formatClock(elapsed)}
@@ -310,6 +321,8 @@ export default function App() {
               targetIndex={targetIndex}
               playing={phase === 'playing'}
               finished={finished}
+              boarding={boarding}
+              personProgress={personProgress}
               express={express}
               combo={combo}
               errorTick={typoCount}
@@ -323,6 +336,7 @@ export default function App() {
             matched={matched}
             hasError={hasError}
             color={color}
+            chipLabel={boarding ? '출발 역' : '다음 역'}
           />
 
           {/* ── 입력란 ── */}

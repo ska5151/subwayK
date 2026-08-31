@@ -10,6 +10,8 @@ interface WordOverlayProps {
   hasError: boolean;
   /** 노선 색 */
   color: string;
+  /** 칩 라벨 ('출발 역' | '다음 역') */
+  chipLabel: string;
 }
 
 /** 노선도와 입력란 사이에 놓이는 제시어(다음 역 + 자모 타일) 카드 — 컴팩트 */
@@ -19,6 +21,7 @@ export default function WordOverlay({
   matched,
   hasError,
   color,
+  chipLabel,
 }: WordOverlayProps) {
   // 긴 역명(동대문역사문화공원 등)은 타일을 더 작게 줄여 한 줄에 가깝게 유지
   const small = jamos.length > 16;
@@ -30,7 +33,7 @@ export default function WordOverlay({
             className="rounded-full px-2 py-px text-[10px] font-bold text-white"
             style={{ backgroundColor: color }}
           >
-            다음 역
+            {chipLabel}
           </span>
           <span className="text-sm font-extrabold tracking-wide text-slate-800">
             {targetWord}

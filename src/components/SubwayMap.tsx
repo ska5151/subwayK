@@ -1,5 +1,10 @@
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import Train from './Train';
+import Person from './Person';
+
+/** 승객의 걷기 시작 위치 / 탑승 위치 (출발 역 기준 px) */
+const PERSON_START_X = -150;
+const PERSON_BOARD_X = -46;
 
 interface SubwayMapProps {
   stations: string[];
@@ -11,6 +16,10 @@ interface SubwayMapProps {
   targetIndex: number;
   playing: boolean;
   finished: boolean;
+  /** 탑승 단계 (출발 역 이름을 입력하는 중 — 승객이 걸어간다) */
+  boarding: boolean;
+  /** 출발 역 이름의 입력 진행도 0~1 (승객 걷기 위치) */
+  personProgress: number;
   /** 급행(부스터) 모드 — 이동이 빨라지고 바람 이펙트가 켜진다 */
   express: boolean;
   /** 콤보 수 (급행 배지 표시용) */
@@ -26,6 +35,8 @@ export default function SubwayMap({
   targetIndex,
   playing,
   finished,
+  boarding,
+  personProgress,
   express,
   combo,
   errorTick,
@@ -35,12 +46,19 @@ export default function SubwayMap({
   const gap = Math.max(110, longest * 12 + 16);
   const totalWidth = (stations.length - 1) * gap;
 
-  // 출발/정차의 가속-감속 이징. 급행 모드에서는 더 빠르게 질주
+  // 출발/정차의 가속-감속 이징. 급행 모드에서는 더 빠르게 질주.
+  // 카메라(트랙)와 열차가 같은 트랜지션을 공유해야 화면 중앙에 고정돼 보인다.
   const trainTransition = {
     type: 'tween' as const,
     duration: express ? 0.4 : 0.7,
     ease: [0.45, 0.05, 0.25, 1] as [number, number, number, number],
   };
+
+  // 승객 위치(px, 출발 역 기준)와 카메라 초점
+  const personX =
+    PERSON_START_X + (PERSON_BOARD_X - PERSON_START_X) * personProgress;
+  const trainX = trainPos * gap;
+  const focusX = boarding ? personX : trainX;
 
   return (
     <div className="relative h-full overflow-hidden bg-gradient-to-b from-sky-100 via-sky-50 to-emerald-50">
@@ -68,12 +86,12 @@ export default function SubwayMap({
         </motion.div>
       )}
 
-      {/* 카메라 앵커: 화면 가로 중앙이 열차의 현재 위치 */}
+      {/* 카메라 앵커: 화면 가로 중앙이 초점(승객 또는 열차) 위치 */}
       <div className="absolute top-[60%] left-1/2">
-        {/* 노선 트랙 — 열차 위치만큼 왼쪽으로 이동(카메라 팔로우) */}
+        {/* 월드(노선) 전체 — 초점만큼 왼쪽으로 이동(카메라 팔로우) */}
         <motion.div
           className="relative"
-          animate={{ x: -trainPos * gap }}
+          animate={{ x: -focusX }}
           transition={trainTransition}
         >
           {/* 전체 노선 (회색 바탕) */}
@@ -85,7 +103,7 @@ export default function SubwayMap({
           <motion.div
             className="absolute -translate-y-1/2 rounded-full"
             style={{ height: 8, backgroundColor: color }}
-            animate={{ width: Math.max(trainPos * gap, 0) }}
+            animate={{ width: Math.max(trainX, 0) }}
             transition={trainTransition}
           />
 
@@ -127,42 +145,70 @@ export default function SubwayMap({
               </div>
             );
           })}
-        </motion.div>
 
-        {/* 급행 모드: 열차 뒤 바람 줄기 */}
-        {express && (
-          <div className="pointer-events-none absolute -top-8 left-0">
-            {[0, 1, 2].map((i) => (
+          {/* 승객 — 출발 역 이름을 입력하는 동안 역으로 걸어가 탑승 */}
+          <AnimatePresence>
+            {boarding && (
               <motion.div
-                key={i}
-                className="absolute h-[3px] rounded-full bg-white/80"
-                style={{ top: i * 9 - 4, width: 26 + i * 8 }}
-                animate={{ x: [-30, -90], opacity: [0.9, 0] }}
-                transition={{
-                  duration: 0.45,
-                  repeat: Infinity,
-                  delay: i * 0.12,
-                  ease: 'easeOut',
-                }}
-              />
-            ))}
-          </div>
-        )}
+                className="absolute bottom-1"
+                animate={{ x: personX, opacity: 1 }}
+                initial={{ x: PERSON_START_X, opacity: 1 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={trainTransition}
+              >
+                {/* 센터링은 별도 래퍼로 (framer의 x 트랜스폼과 충돌 방지) */}
+                <div className="-translate-x-1/2">
+                  <Person walking={playing && personProgress > 0} />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-        {/* 열차 — 카메라 기준 고정. 오타 시 덜컹거림(errorTick 키로 재생) */}
-        <div className="absolute bottom-1 left-0 -translate-x-1/2">
+          {/* 열차 — 월드 좌표에서 이동 (카메라와 같은 트랜지션으로 화면 중앙 고정) */}
           <motion.div
-            key={errorTick}
-            animate={
-              errorTick > 0
-                ? { x: [0, -6, 5, -3, 2, 0], y: [0, 2, -1, 1, 0] }
-                : undefined
-            }
-            transition={{ duration: 0.35 }}
+            className="absolute bottom-1"
+            animate={{ x: trainX }}
+            transition={trainTransition}
           >
-            <Train moving={playing} color={color} express={express} />
+            {/* 급행 모드: 열차 뒤 바람 줄기 (열차 후미) */}
+            {express && (
+              <div className="pointer-events-none absolute top-2 -left-14">
+                {[0, 1, 2].map((i) => (
+                  <motion.div
+                    key={i}
+                    className="absolute h-[3px] rounded-full bg-white/80"
+                    style={{ top: i * 9 - 4, width: 26 + i * 8 }}
+                    animate={{ x: [-20, -80], opacity: [0.9, 0] }}
+                    transition={{
+                      duration: 0.45,
+                      repeat: Infinity,
+                      delay: i * 0.12,
+                      ease: 'easeOut',
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+            {/* 센터링 래퍼 + 오타 시 덜컹거림 (errorTick 키로 재생) */}
+            <div className="-translate-x-1/2">
+              <motion.div
+                key={errorTick}
+                animate={
+                  errorTick > 0
+                    ? { x: [0, -6, 5, -3, 2, 0], y: [0, 2, -1, 1, 0] }
+                    : undefined
+                }
+                transition={{ duration: 0.35 }}
+              >
+                <Train
+                  moving={playing && !boarding}
+                  color={color}
+                  express={express}
+                />
+              </motion.div>
+            </div>
           </motion.div>
-        </div>
+        </motion.div>
       </div>
 
       {/* 오타 시 붉은 플래시 (비상 정지 느낌) */}

@@ -13,7 +13,8 @@ export interface RecordResult {
   best: BestRecord;
 }
 
-const KEY = 'subwayk-records:v1';
+// v2: 출발 역도 입력 대상이 되면서 단어 수가 1개 늘어 v1 기록과 비교 불가
+const KEY = 'subwayk-records:v2';
 
 function loadAll(): Record<string, BestRecord> {
   try {

@@ -82,7 +82,7 @@ export default function TypingBar({
         className={`mt-0.5 h-4 text-center text-[11px] tabular-nums ${hasError ? 'font-semibold text-red-500' : 'text-slate-400'}`}
       >
         {phase === 'ready' ? (
-          '첫 글자를 입력하면 열차가 출발하고 타이머가 시작됩니다'
+          '출발 역 이름을 입력해 탑승하세요 — 첫 글자에 타이머 시작!'
         ) : hasError ? (
           '🚨 오타! 지우고 다시 입력하세요'
         ) : phase === 'playing' ? (
