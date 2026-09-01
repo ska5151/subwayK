@@ -7,7 +7,6 @@ import {
 } from '../data/subway';
 import { getRecord, routeKey } from '../utils/records';
 import { formatKorean } from '../utils/format';
-import { isKakaoTalkInApp, openInExternalBrowser } from '../utils/browser';
 import type { GameMode } from '../types';
 
 interface StartScreenProps {
@@ -184,23 +183,6 @@ export default function StartScreen({ onStart }: StartScreenProps) {
             : '아직 기록이 없어요 — 첫 완주에 도전해 보세요!'}
         </p>
       </div>
-
-      {/* 카카오톡 인앱 브라우저 안내 — 완주 후에는 페이지를 벗어나면 결과가
-          사라지므로, 게임 시작 전인 이 화면에서 외부 브라우저 탈출을 권한다 */}
-      {isKakaoTalkInApp() && (
-        <div className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-center ring-1 ring-amber-200">
-          <p className="text-xs font-semibold text-amber-800">
-            카카오톡 안 브라우저에서는 완주 승차권 공유가 제한될 수 있어요
-          </p>
-          <button
-            type="button"
-            onClick={openInExternalBrowser}
-            className="mt-1.5 rounded-xl bg-amber-500 px-4 py-1.5 text-xs font-bold text-white transition-transform active:scale-95"
-          >
-            🌐 외부 브라우저에서 열기
-          </button>
-        </div>
-      )}
 
       {/* 게임 시작 버튼 */}
       <button
