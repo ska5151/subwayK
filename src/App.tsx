@@ -5,12 +5,13 @@ import StartScreen from './components/StartScreen';
 import SubwayMap from './components/SubwayMap';
 import WordOverlay from './components/WordOverlay';
 import TypingBar from './components/TypingBar';
+import PuzzlePad from './components/PuzzlePad';
 import ResultModal, { type FinalStats } from './components/ResultModal';
 import useTimer from './hooks/useTimer';
 import { formatClock } from './utils/format';
-import { saveRecord, type RecordResult } from './utils/records';
+import { routeKey, saveRecord, type RecordResult } from './utils/records';
 import { playBrake } from './utils/sound';
-import type { GamePhase } from './types';
+import type { GameMode, GamePhase } from './types';
 
 /**
  * 입력 처리 설계 — "누적-슬라이스" 방식
@@ -29,6 +30,8 @@ export default function App() {
   const [phase, setPhase] = useState<GamePhase>('select');
   /** 시작 화면에서 선택한 경로 (지역·호선·방면) */
   const [route, setRoute] = useState<Route | null>(null);
+  /** 시작 화면에서 선택한 입력 방식 (타자 | 퍼즐) */
+  const [mode, setMode] = useState<GameMode>('puzzle');
   /**
    * 지금 입력해야 하는 역 인덱스. 0(출발 역)부터 시작 —
    * 출발 역 이름을 입력하는 동안은 승객이 역으로 걸어가는 '탑승 단계'다.
@@ -48,6 +51,8 @@ export default function App() {
   const [finalStats, setFinalStats] = useState<FinalStats | null>(null);
   /** 완주 시 저장한 최고 기록 갱신 결과 */
   const [recordInfo, setRecordInfo] = useState<RecordResult | null>(null);
+  /** 퍼즐 모드에서 오답 직후 잠깐 켜지는 오류 플래시 (흔들림 연출용) */
+  const [flashError, setFlashError] = useState(false);
   /** 가상 키보드를 제외한 실제 보이는 뷰포트 높이(px). null이면 h-dvh 폴백 */
   const [viewportH, setViewportH] = useState<number | null>(null);
 
@@ -60,7 +65,17 @@ export default function App() {
   const wordErrorRef = useRef(false);
   /** 직전 이벤트의 자모 스트림 길이 (오입력 자모 수 집계용) */
   const prevLenRef = useRef(0);
+  /** 퍼즐 오답 플래시를 끄는 타이머 */
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { elapsed, start, stop, reset } = useTimer();
+
+  // 언마운트 시 오답 플래시 타이머 정리
+  useEffect(
+    () => () => {
+      if (flashTimerRef.current !== null) clearTimeout(flashTimerRef.current);
+    },
+    [],
+  );
 
   // 루트 높이를 visualViewport에 맞추고, 브라우저가 포커스된 입력창을
   // 보이려고 밀어 올린 스크롤을 원위치시킨다(레이아웃상 항상 키보드 위에 있음).
@@ -217,12 +232,86 @@ export default function App() {
       setFinalStats({ timeMs: finalMs, cpm: finalCpm, accuracy: finalAcc });
       if (route) {
         setRecordInfo(
-          saveRecord(`${route.lineId}:${route.directionLabel}`, finalMs, finalCpm),
+          saveRecord(
+            routeKey(route.lineId, route.directionLabel, mode),
+            finalMs,
+            finalCpm,
+          ),
         );
       }
       setPhase('finished');
       inputRef.current?.blur(); // 결과 모달을 위해 키보드 내림
     }
+  };
+
+  /** 퍼즐 모드: 순서에 맞는 자모 조각을 눌렀을 때 */
+  const handlePuzzleCorrect = () => {
+    if (phase === 'finished') return;
+    // 첫 조각 → 게임 시작 + 타이머 가동
+    if (phase === 'ready') {
+      setPhase('playing');
+      start();
+    }
+
+    const m = matched + 1;
+    if (m < targetJamos.length) {
+      setMatched(m);
+      return;
+    }
+
+    // ── 단어(역 이름) 완성 ──
+    consumedRef.current += targetJamos.length;
+    if (wordErrorRef.current) setCombo(0);
+    else setCombo((c) => c + 1);
+    wordErrorRef.current = false;
+    setMatched(0);
+
+    if (targetIndex < stations.length - 1) {
+      setTargetIndex(targetIndex + 1);
+      return;
+    }
+
+    // 종점 도착 — 최종 기록 확정 (타자 모드와 동일한 집계 기준)
+    const finalMs = stop();
+    const totalJamos = consumedRef.current;
+    const finalCpm =
+      finalMs > 0 ? Math.round(totalJamos / (finalMs / 60000)) : 0;
+    const finalAcc =
+      totalJamos + wrongStrokes > 0
+        ? Math.floor((totalJamos / (totalJamos + wrongStrokes)) * 100)
+        : 100;
+    setFinalStats({ timeMs: finalMs, cpm: finalCpm, accuracy: finalAcc });
+    if (route) {
+      setRecordInfo(
+        saveRecord(
+          routeKey(route.lineId, route.directionLabel, mode),
+          finalMs,
+          finalCpm,
+        ),
+      );
+    }
+    setPhase('finished');
+  };
+
+  /** 퍼즐 모드: 순서에 맞지 않는 자모 조각을 눌렀을 때 */
+  const handlePuzzleWrong = () => {
+    if (phase === 'finished') return;
+    // 오답이어도 첫 조각이면 게임은 시작된다 (타자 모드의 첫 타와 동일)
+    if (phase === 'ready') {
+      setPhase('playing');
+      start();
+    }
+    wordErrorRef.current = true;
+    setWrongStrokes((w) => w + 1);
+    setTypoCount((c) => c + 1);
+    setCombo(0);
+    playBrake();
+    setFlashError(true);
+    if (flashTimerRef.current !== null) clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = setTimeout(() => {
+      setFlashError(false);
+      flashTimerRef.current = null;
+    }, 400);
   };
 
   /** 게임 상태 초기화 (경로는 유지) */
@@ -237,27 +326,38 @@ export default function App() {
     setCombo(0);
     setFinalStats(null);
     setRecordInfo(null);
+    setFlashError(false);
     consumedRef.current = 0;
     prevErrorRef.current = false;
     wordErrorRef.current = false;
     prevLenRef.current = 0;
+    if (flashTimerRef.current !== null) {
+      clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = null;
+    }
     // 게임이 진행 중이 아닌 시점이므로 이때만 DOM 값을 직접 비운다
     if (inputRef.current) inputRef.current.value = '';
   };
 
-  /** 시작 화면에서 경로 선택 완료 */
-  const handleStart = (selected: Route) => {
+  /** 시작 화면에서 경로·입력 방식 선택 완료 */
+  const handleStart = (selected: Route, selectedMode: GameMode) => {
     setRoute(selected);
+    setMode(selectedMode);
     resetGame();
     setPhase('ready');
-    setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 50);
+    // 퍼즐 모드는 키보드가 필요 없으므로 포커스(가상 키보드)를 띄우지 않는다
+    if (selectedMode === 'typing') {
+      setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 50);
+    }
   };
 
   /** 같은 경로로 재도전 */
   const handleRetry = () => {
     resetGame();
     setPhase('ready');
-    setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 50);
+    if (mode === 'typing') {
+      setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 50);
+    }
   };
 
   /** 시작 화면으로 복귀 */
@@ -334,23 +434,39 @@ export default function App() {
             targetWord={targetWord}
             jamos={targetJamos}
             matched={matched}
-            hasError={hasError}
+            hasError={mode === 'puzzle' ? flashError : hasError}
             color={color}
             chipLabel={boarding ? '출발 역' : '다음 역'}
           />
 
-          {/* ── 입력란 ── */}
-          <TypingBar
-            phase={phase}
-            hasError={hasError}
-            displayText={displayText}
-            color={color}
-            cpm={cpm}
-            accuracy={accuracy}
-            combo={combo}
-            onChange={handleChange}
-            inputRef={inputRef}
-          />
+          {/* ── 입력란: 타자(키보드) 또는 퍼즐(자모 조각) ── */}
+          {mode === 'puzzle' ? (
+            <PuzzlePad
+              key={targetIndex} // 역이 바뀌면 리마운트해 새 퍼즐을 섞는다
+              phase={phase}
+              jamos={targetJamos}
+              matched={matched}
+              flashError={flashError}
+              color={color}
+              cpm={cpm}
+              accuracy={accuracy}
+              combo={combo}
+              onCorrect={handlePuzzleCorrect}
+              onWrong={handlePuzzleWrong}
+            />
+          ) : (
+            <TypingBar
+              phase={phase}
+              hasError={hasError}
+              displayText={displayText}
+              color={color}
+              cpm={cpm}
+              accuracy={accuracy}
+              combo={combo}
+              onChange={handleChange}
+              inputRef={inputRef}
+            />
+          )}
 
           {/* ── 게임 결과: 승차권 카드 ── */}
           <ResultModal

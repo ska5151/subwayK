@@ -5,12 +5,19 @@ import {
   getLineBadge,
   type Route,
 } from '../data/subway';
-import { getRecord } from '../utils/records';
+import { getRecord, routeKey } from '../utils/records';
 import { formatKorean } from '../utils/format';
+import type { GameMode } from '../types';
 
 interface StartScreenProps {
-  onStart: (route: Route) => void;
+  onStart: (route: Route, mode: GameMode) => void;
 }
+
+/** 입력 방식 선택지 — 기본은 퍼즐 */
+const MODES: { id: GameMode; icon: string; label: string; desc: string }[] = [
+  { id: 'puzzle', icon: '🧩', label: '퍼즐 맞추기', desc: '자모 조각을 순서대로 터치' },
+  { id: 'typing', icon: '⌨️', label: '타자 입력', desc: '키보드로 직접 입력' },
+];
 
 const selectClass =
   'w-full appearance-none rounded-xl border-2 border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-800 outline-none focus:border-slate-400';
@@ -20,6 +27,7 @@ export default function StartScreen({ onStart }: StartScreenProps) {
   const [regionId, setRegionId] = useState('daegu');
   const [lineId, setLineId] = useState('daegu-2');
   const [dirIndex, setDirIndex] = useState(0);
+  const [mode, setMode] = useState<GameMode>('puzzle');
 
   const region = REGIONS.find((r) => r.id === regionId) ?? REGIONS[0];
   const line = region.lines.find((l) => l.id === lineId) ?? region.lines[0];
@@ -39,19 +47,22 @@ export default function StartScreen({ onStart }: StartScreenProps) {
   };
 
   const handleStart = () => {
-    onStart({
-      regionName: region.name,
-      lineId: line.id,
-      lineName: line.name,
-      color: line.color,
-      directionLabel: direction.label,
-      stations: direction.stations,
-    });
+    onStart(
+      {
+        regionName: region.name,
+        lineId: line.id,
+        lineName: line.name,
+        color: line.color,
+        directionLabel: direction.label,
+        stations: direction.stations,
+      },
+      mode,
+    );
   };
 
   const first = direction.stations[0];
   const last = direction.stations[direction.stations.length - 1];
-  const best = getRecord(`${line.id}:${direction.label}`);
+  const best = getRecord(routeKey(line.id, direction.label, mode));
 
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-gradient-to-b from-sky-100 via-sky-50 to-white px-6 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -118,6 +129,36 @@ export default function StartScreen({ onStart }: StartScreenProps) {
             ))}
           </select>
         </label>
+
+        <div>
+          <span className="mb-1.5 block text-xs font-bold text-slate-500">
+            입력 방식
+          </span>
+          <div className="grid grid-cols-2 gap-2">
+            {MODES.map((m) => {
+              const selected = mode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMode(m.id)}
+                  aria-pressed={selected}
+                  className={`rounded-xl border-2 px-3 py-2.5 text-left transition-colors ${
+                    selected ? 'bg-white' : 'border-slate-200 bg-white/60'
+                  }`}
+                  style={selected ? { borderColor: line.color } : undefined}
+                >
+                  <span className="block text-sm font-bold text-slate-800">
+                    {m.icon} {m.label}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-slate-400">
+                    {m.desc}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* 선택한 경로 요약 + 내 최고 기록 */}

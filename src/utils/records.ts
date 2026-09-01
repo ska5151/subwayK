@@ -1,5 +1,7 @@
 /** 브라우저 localStorage 기반 개인 최고 기록 (DB 없음) */
 
+import type { GameMode } from '../types';
+
 export interface BestRecord {
   /** 최단 클리어 시간 (ms) */
   timeMs: number;
@@ -15,6 +17,18 @@ export interface RecordResult {
 
 // v2: 출발 역도 입력 대상이 되면서 단어 수가 1개 늘어 v1 기록과 비교 불가
 const KEY = 'subwayk-records:v2';
+
+/**
+ * 기록 저장 키. 퍼즐 모드는 타자 기록과 비교할 수 없어 별도 키(:puzzle)를
+ * 쓰고, 타자 모드는 기존 키 형식을 유지해 이전 기록을 보존한다.
+ */
+export function routeKey(
+  lineId: string,
+  directionLabel: string,
+  mode: GameMode,
+): string {
+  return `${lineId}:${directionLabel}${mode === 'puzzle' ? ':puzzle' : ''}`;
+}
 
 function loadAll(): Record<string, BestRecord> {
   try {
