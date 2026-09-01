@@ -1,4 +1,4 @@
-/** 효과음(WebAudio 합성) + 배경음악(mp3) 재생 */
+/** 효과음(WebAudio 합성)·햅틱 + 배경음악(mp3) 재생 */
 
 import bgmUrl from '../../datas/subwayK.mp3';
 
@@ -34,6 +34,49 @@ export function stopBgm(): void {
     bgm.currentTime = 0;
   } catch {
     // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/**
+ * 역 도착(역 이름 완성) 시 '띵동' 차임 (도어벨 2음: 미→도).
+ * 사인파 + 짧은 어택, 지수 감쇠. BGM 위에 얹혀도 묻히지 않을 만큼만 울린다.
+ * 음량·음정·길이는 이 함수의 상수로 조절한다.
+ */
+export function playArrive(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [
+      { freq: 659.25, at: 0, dur: 0.35 }, // E5 (띵)
+      { freq: 523.25, at: 0.13, dur: 0.5 }, // C5 (동)
+    ];
+    for (const { freq, at, dur } of notes) {
+      const t = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.12, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 도착 햅틱 (짧은 진동 1회). 미지원 브라우저(iOS 사파리 등)에서는 무시된다 */
+export function vibrateShort(): void {
+  try {
+    navigator.vibrate?.(30);
+  } catch {
+    // 햅틱 실패는 게임에 영향 없음
   }
 }
 

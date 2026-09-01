@@ -10,7 +10,13 @@ import ResultModal, { type FinalStats } from './components/ResultModal';
 import useTimer from './hooks/useTimer';
 import { formatClock } from './utils/format';
 import { routeKey, saveRecord, type RecordResult } from './utils/records';
-import { playBrake, playBgm, stopBgm } from './utils/sound';
+import {
+  playArrive,
+  playBrake,
+  playBgm,
+  stopBgm,
+  vibrateShort,
+} from './utils/sound';
 import type { GameMode, GamePhase } from './types';
 
 /**
@@ -212,6 +218,7 @@ export default function App() {
       if (wordErrorRef.current) setCombo(0);
       else setCombo((c) => c + wordsCompleted);
       wordErrorRef.current = false;
+      playArrive(); // 한 이벤트에 여러 역을 완성해도 차임은 1회
     }
 
     setMatched(done ? 0 : m);
@@ -265,6 +272,8 @@ export default function App() {
     else setCombo((c) => c + 1);
     wordErrorRef.current = false;
     setMatched(0);
+    playArrive();
+    vibrateShort(); // 퍼즐 모드는 키보드 진동이 없으므로 도착 햅틱을 준다
 
     if (targetIndex < stations.length - 1) {
       setTargetIndex(targetIndex + 1);
