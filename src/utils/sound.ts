@@ -1,6 +1,41 @@
-/** 외부 에셋 없이 WebAudio로 합성하는 효과음 */
+/** 효과음(WebAudio 합성) + 배경음악(mp3) 재생 */
+
+import bgmUrl from '../../datas/subwayK.mp3';
 
 let ctx: AudioContext | null = null;
+
+/** 배경음악 싱글턴 — 중복 재생을 막기 위해 인스턴스를 하나만 유지한다 */
+let bgm: HTMLAudioElement | null = null;
+
+/**
+ * 게임 시작 시 배경음악 재생. 곡이 끝나면 자동 반복(loop).
+ * 자동재생 정책을 피하려면 반드시 사용자 제스처(클릭) 핸들러 안에서 호출할 것.
+ * 이미 재생 중이면 아무것도 하지 않는다.
+ */
+export function playBgm(): void {
+  try {
+    if (!bgm) {
+      bgm = new Audio(bgmUrl);
+      bgm.loop = true;
+    }
+    if (!bgm.paused) return;
+    bgm.currentTime = 0;
+    void bgm.play().catch(() => {});
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 배경음악 정지 후 처음으로 되감기 (다음 게임에서 처음부터 재생) */
+export function stopBgm(): void {
+  if (!bgm) return;
+  try {
+    bgm.pause();
+    bgm.currentTime = 0;
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
 
 function ensureCtx(): AudioContext | null {
   try {

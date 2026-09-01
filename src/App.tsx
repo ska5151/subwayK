@@ -10,7 +10,7 @@ import ResultModal, { type FinalStats } from './components/ResultModal';
 import useTimer from './hooks/useTimer';
 import { formatClock } from './utils/format';
 import { routeKey, saveRecord, type RecordResult } from './utils/records';
-import { playBrake } from './utils/sound';
+import { playBrake, playBgm, stopBgm } from './utils/sound';
 import type { GameMode, GamePhase } from './types';
 
 /**
@@ -345,6 +345,8 @@ export default function App() {
     setMode(selectedMode);
     resetGame();
     setPhase('ready');
+    // 배경음악 시작 — 클릭(사용자 제스처) 핸들러 안이라 자동재생 정책에 걸리지 않는다
+    playBgm();
     // 퍼즐 모드는 키보드가 필요 없으므로 포커스(가상 키보드)를 띄우지 않는다
     if (selectedMode === 'typing') {
       setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 50);
@@ -363,6 +365,7 @@ export default function App() {
   /** 시작 화면으로 복귀 */
   const handleBackToSelect = () => {
     inputRef.current?.blur();
+    stopBgm();
     resetGame();
     setPhase('select');
   };
