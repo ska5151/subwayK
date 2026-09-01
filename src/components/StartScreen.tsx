@@ -11,6 +11,8 @@ import type { GameMode } from '../types';
 
 interface StartScreenProps {
   onStart: (route: Route, mode: GameMode) => void;
+  /** 메인 화면(게임 목록)으로 복귀 */
+  onExit: () => void;
 }
 
 /** 입력 방식 선택지 — 기본은 퍼즐 */
@@ -23,7 +25,7 @@ const selectClass =
   'w-full appearance-none rounded-xl border-2 border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-800 outline-none focus:border-slate-400';
 
 /** 지역 → 호선 → 방면을 고르고 게임을 시작하는 첫 화면 */
-export default function StartScreen({ onStart }: StartScreenProps) {
+export default function StartScreen({ onStart, onExit }: StartScreenProps) {
   const [regionId, setRegionId] = useState('daegu');
   const [lineId, setLineId] = useState('daegu-2');
   const [dirIndex, setDirIndex] = useState(0);
@@ -65,7 +67,16 @@ export default function StartScreen({ onStart }: StartScreenProps) {
   const best = getRecord(routeKey(line.id, direction.label, mode));
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-gradient-to-b from-sky-100 via-sky-50 to-white px-6 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="relative flex h-full flex-col overflow-y-auto bg-gradient-to-b from-sky-100 via-sky-50 to-white px-6 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      {/* 메인 화면(게임 목록)으로 */}
+      <button
+        onClick={onExit}
+        aria-label="게임 목록으로 돌아가기"
+        className="absolute top-3 left-3 grid h-8 w-8 place-items-center rounded-full text-lg text-slate-400 active:bg-sky-200"
+      >
+        ←
+      </button>
+
       {/* 타이틀 */}
       <div className="text-center">
         <div className="text-4xl">🚇</div>
