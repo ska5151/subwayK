@@ -3,7 +3,13 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Train from '../../components/Train';
 import ShareFallbackOverlay from '../../components/ShareFallbackOverlay';
 import useImageShare from '../../hooks/useImageShare';
-import { playArrive, playBrake, vibrateShort } from '../../utils/sound';
+import {
+  playArrive,
+  playTrainBgm,
+  playTrainStop,
+  stopTrainBgm,
+  vibrateShort,
+} from '../../utils/sound';
 import {
   renderStopCardPng,
   stopCardShareText,
@@ -288,7 +294,7 @@ export default function TrainStopGame({ onExit }: TrainStopGameProps) {
       playArrive();
     } else {
       setCombo(0);
-      if (res.overrun) playBrake(); // 지나침: 뒤늦은 급브레이크 연출
+      if (res.overrun) playTrainStop(); // 지나침: 뒤늦은 급브레이크 연출
     }
     setPos(sim.pos);
     setSpeed(0);
@@ -401,8 +407,14 @@ export default function TrainStopGame({ onExit }: TrainStopGameProps) {
     fileName: 'train-stop-record.png',
   });
 
+  // 언마운트(메인 화면 복귀) 시 배경음악 정지 — 게임 밖에서 BGM이 남지 않도록
+  useEffect(() => () => stopTrainBgm(), []);
+
   /** 레벨 출발. 실패 후 재도전이면 새 승객이 타므로 만족도를 100으로 리셋 */
   const startLevel = (nextLevel: number, resetSat: boolean) => {
+    // 배경음악 시작 — 출발 버튼(사용자 제스처) 안이라 자동재생 정책에 걸리지
+    // 않는다. 이미 재생 중이면 그대로 이어진다(레벨 사이에 끊기지 않음).
+    playTrainBgm();
     const cfg = rollLevel(nextLevel);
     const sim = simRef.current;
     sim.mode = 'running';
@@ -438,7 +450,7 @@ export default function TrainStopGame({ onExit }: TrainStopGameProps) {
     sim.a = (sim.v0 * sim.v0) / (2 * sim.D); // 정확히 D만큼 이동 후 정지하는 감속도
     setPhase('braking');
     setShakeTick((t) => t + 1);
-    playBrake();
+    playTrainStop();
     vibrateShort();
   };
 
