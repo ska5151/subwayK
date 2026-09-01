@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { getLineBadge, type Route } from '../data/subway';
 import type { RecordResult } from '../utils/records';
 import {
@@ -8,7 +8,8 @@ import {
   type TicketData,
 } from '../utils/ticket';
 import { formatKorean } from '../utils/format';
-import { copyText } from '../utils/browser';
+import useImageShare from '../hooks/useImageShare';
+import ShareFallbackOverlay from './ShareFallbackOverlay';
 
 export interface FinalStats {
   timeMs: number;
@@ -36,14 +37,6 @@ export default function ResultModal({
   onRetry,
   onChangeRoute,
 }: ResultModalProps) {
-  const [ticketBlob, setTicketBlob] = useState<Blob | null>(null);
-  const [shareMsg, setShareMsg] = useState('');
-  /** 승차권 PNG의 데이터 URL — '길게 눌러 저장' 폴백 오버레이용 */
-  const [ticketUrl, setTicketUrl] = useState<string | null>(null);
-  /** 공유 시트를 못 쓰는 환경(인앱 브라우저 등)의 폴백 오버레이 표시 여부 */
-  const [fallbackOpen, setFallbackOpen] = useState(false);
-  const [copyMsg, setCopyMsg] = useState('');
-
   const ticketData: TicketData | null = useMemo(() => {
     if (!route || !stats) return null;
     const now = new Date();
@@ -67,83 +60,25 @@ export default function ResultModal({
     };
   }, [route, stats, record, typoCount]);
 
-  // 공유 버튼의 사용자 제스처가 만료되지 않도록, 모달이 열릴 때 미리 PNG를 렌더링해 둔다
-  useEffect(() => {
-    if (!open || !ticketData) {
-      setTicketBlob(null);
-      setTicketUrl(null);
-      setFallbackOpen(false);
-      setShareMsg('');
-      setCopyMsg('');
-      return;
-    }
-    let alive = true;
-    void renderTicketPng(ticketData).then((b) => {
-      if (!alive) return;
-      setTicketBlob(b);
-      if (!b) return;
-      // 폴백 오버레이용 데이터 URL — blob URL은 일부 WebView에서
-      // '이미지 길게 눌러 저장' 메뉴가 뜨지 않는다
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (alive && typeof reader.result === 'string') {
-          setTicketUrl(reader.result);
-        }
-      };
-      reader.readAsDataURL(b);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [open, ticketData]);
-
-  /**
-   * 공유 우선순위: ① OS 공유 시트(이미지 파일) → ② '길게 눌러 저장' 폴백
-   * 오버레이. 클립보드 이미지 복사·blob 다운로드 경로는 제거 — 카카오톡 등
-   * 인앱 브라우저에서 소리 없이 실패하면서 성공 메시지만 띄우는 원인이었다.
-   */
-  const handleShare = async () => {
-    if (!ticketData) return;
-    const text = ticketShareText(ticketData);
-
-    if (ticketBlob) {
-      const file = new File([ticketBlob], 'subwayk-ticket.png', {
-        type: 'image/png',
-      });
-      if (navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], text });
-          setShareMsg('공유했어요! 🎉');
-          return;
-        } catch (e) {
-          // 사용자가 공유 시트를 닫은 경우는 조용히 무시
-          if ((e as DOMException)?.name === 'AbortError') return;
-          // 그 외 실패(인앱 브라우저 등)는 폴백 오버레이로 진행
-        }
-      }
-      if (ticketUrl) {
-        setCopyMsg('');
-        setFallbackOpen(true);
-        setShareMsg('');
-        return;
-      }
-    }
-
-    // 이미지가 아직/전혀 준비되지 않았으면 텍스트 복사로라도
-    setShareMsg(
-      (await copyText(text)) ? '결과를 텍스트로 복사했어요' : '공유에 실패했어요',
-    );
-  };
-
-  /** 폴백 오버레이의 텍스트 복사 버튼 */
-  const handleCopyText = async () => {
-    if (!ticketData) return;
-    setCopyMsg(
-      (await copyText(ticketShareText(ticketData)))
-        ? '결과를 텍스트로 복사했어요'
-        : '복사에 실패했어요',
-    );
-  };
+  // 공유 플로우(사전 렌더링 → 공유 시트 → 길게 눌러 저장 폴백)는 공용 훅으로
+  const renderTicket = useCallback(
+    () => (ticketData ? renderTicketPng(ticketData) : Promise.resolve(null)),
+    [ticketData],
+  );
+  const {
+    shareMsg,
+    copyMsg,
+    fallbackOpen,
+    imageUrl,
+    share,
+    copyShareText,
+    closeFallback,
+  } = useImageShare({
+    active: open && !!ticketData,
+    render: renderTicket,
+    text: ticketData ? ticketShareText(ticketData) : '',
+    fileName: 'subwayk-ticket.png',
+  });
 
   const anyNew = record?.newTime || record?.newCpm;
 
@@ -267,7 +202,7 @@ export default function ResultModal({
 
               {/* 버튼 */}
               <button
-                onClick={handleShare}
+                onClick={share}
                 className="mt-4 w-full rounded-2xl py-3 text-sm font-bold text-white transition-transform active:scale-95"
                 style={{ backgroundColor: route.color }}
               >
@@ -293,48 +228,15 @@ export default function ResultModal({
         </motion.div>
       )}
 
-      {/* '길게 눌러 저장' 폴백 오버레이 — 공유 시트를 못 쓰는 인앱 브라우저용.
-          스크롤되는 모달 컨테이너의 자식이 아니라 형제로 두어 항상 화면 전체를 덮는다 */}
       {open && route && stats && ticketData && fallbackOpen && (
-        <motion.div
+        <ShareFallbackOverlay
           key="share-fallback"
-          className="absolute inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-900/70 px-6 py-4"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-        >
-          <div className="my-auto w-full max-w-xs rounded-2xl bg-white p-4 text-center shadow-2xl">
-            <p className="text-sm font-extrabold text-slate-800">
-              📌 이미지를 길게 눌러 저장하세요
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-              이 브라우저는 바로 공유를 지원하지 않아요.
-              <br />
-              저장한 승차권을 카카오톡 등에서 공유해 주세요 (PC는 우클릭)
-            </p>
-            {ticketUrl && (
-              <img
-                src={ticketUrl}
-                alt="완주 승차권 이미지"
-                className="mt-3 w-full rounded-xl ring-1 ring-slate-200"
-              />
-            )}
-            <button
-              onClick={handleCopyText}
-              className="mt-3 w-full rounded-2xl bg-slate-100 py-2.5 text-sm font-bold text-slate-700 transition-transform active:scale-95"
-            >
-              📋 결과 텍스트 복사
-            </button>
-            <p className="mt-1 h-4 text-[11px] text-slate-400">{copyMsg}</p>
-            <button
-              onClick={() => setFallbackOpen(false)}
-              className="mt-1 w-full rounded-2xl py-2.5 text-sm font-bold text-white transition-transform active:scale-95"
-              style={{ backgroundColor: route.color }}
-            >
-              닫기
-            </button>
-          </div>
-        </motion.div>
+          imageUrl={imageUrl}
+          copyMsg={copyMsg}
+          accentColor={route.color}
+          onCopyText={copyShareText}
+          onClose={closeFallback}
+        />
       )}
     </AnimatePresence>
   );

@@ -1,5 +1,7 @@
 /** 게임 결과를 '지하철 승차권' 이미지(PNG)로 그리는 캔버스 렌더러 */
 
+import { fitText, makeRng, setFont } from './canvas';
+
 export interface TicketData {
   regionName: string;
   lineName: string;
@@ -22,44 +24,6 @@ export interface TicketData {
 
 const W = 680;
 const H = 900;
-
-/** 글자가 폭을 넘으면 폰트 크기를 줄여 맞춘다 */
-function fitText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  baseSize: number,
-  weight = 'bold',
-): void {
-  let size = baseSize;
-  do {
-    ctx.font = `${weight} ${size}px 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`;
-    if (ctx.measureText(text).width <= maxWidth) return;
-    size -= 2;
-  } while (size > 16);
-}
-
-function setFont(
-  ctx: CanvasRenderingContext2D,
-  size: number,
-  weight = 'normal',
-): void {
-  ctx.font = `${weight} ${size}px 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`;
-}
-
-/** 결정적 의사난수 (같은 기록이면 같은 바코드) */
-function makeRng(seed: string): () => number {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return () => {
-    h = Math.imul(h ^ (h >>> 15), 2246822507);
-    h = Math.imul(h ^ (h >>> 13), 3266489909);
-    return ((h ^= h >>> 16) >>> 0) / 4294967296;
-  };
-}
 
 export async function renderTicketPng(d: TicketData): Promise<Blob | null> {
   try {

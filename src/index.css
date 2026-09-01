@@ -14,3 +14,34 @@ body {
   font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui,
     sans-serif;
 }
+
+/* ── 기차 정지 타이밍 게임: 파티클 키프레임 (tsg- 접두사) ── */
+
+/* 비: 위→아래 직선 낙하. 100vh는 어떤 씬 높이에서도 바닥을 지나치게 하는 여유값 */
+@keyframes tsg-rain {
+  to {
+    transform: translateY(100vh);
+  }
+}
+
+/* 눈: 낙하 + 중간에 좌우로 살짝 흔들림 */
+@keyframes tsg-snow {
+  50% {
+    margin-left: 10px;
+  }
+  to {
+    transform: translateY(100vh);
+  }
+}
+
+/* 제동 불꽃: 바퀴에서 뒤(왼쪽) 아래로 튀며 사라짐 */
+@keyframes tsg-spark {
+  from {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-20px, -12px) scale(0.3);
+  }
+}
