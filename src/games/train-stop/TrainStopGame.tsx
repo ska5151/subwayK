@@ -705,10 +705,10 @@ export default function TrainStopGame({ onExit }: TrainStopGameProps) {
                     🏆 최고 기록 Lv.{best}
                   </p>
                   <button
-                    onClick={() => startLevel(level, true)}
+                    onClick={() => startLevel(1, true)}
                     className="mt-3 w-full rounded-2xl bg-red-500 py-3 text-base font-bold text-white transition-transform active:scale-95"
                   >
-                    레벨 {level} 재도전
+                    처음부터 다시 도전
                   </button>
                   <button
                     onClick={shareApi.share}
