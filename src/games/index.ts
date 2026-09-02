@@ -4,6 +4,7 @@ import TrainStopGame from './train-stop/TrainStopGame';
 import PandaStairsGame from './panda-stairs/PandaStairsGame';
 import BorderCheckGame from './border-check/BorderCheckGame';
 import NBackGame from './nback/NBackGame';
+import BackpackGame from './backpack/BackpackGame';
 
 // three.js(무거움)를 쓰는 게임은 진입할 때만 내려받도록 코드 분할
 const DriveGame = lazy(() => import('./drive/DriveGame'));
@@ -65,5 +66,12 @@ export const GAMES: GameDef[] = [
     name: '스피드 N-Back',
     desc: 'N번 전 위치를 기억해 같으면 탭! 두뇌 트레이닝',
     Component: NBackGame,
+  },
+  {
+    id: 'backpack',
+    icon: '🎒',
+    name: '백팩 던전',
+    desc: '테트리스처럼 가방을 채워 자동 전투! 인벤토리 로그라이크',
+    Component: BackpackGame,
   },
 ];

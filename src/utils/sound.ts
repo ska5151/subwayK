@@ -707,6 +707,241 @@ export function playNbackFever(): void {
   }
 }
 
+/* ── 백팩 던전 효과음 ── */
+
+/** 아이템 배치음 — 가방에 툭 넣는 낮은 우드톡 */
+export function playBpkPlace(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, t0);
+    osc.frequency.exponentialRampToValueAtTime(150, t0 + 0.09);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.11, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.11);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.13);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 회전·버리기 틱 — 자주 울리므로 아주 짧고 작게 */
+export function playBpkRotate(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.value = 900;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.04, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.05);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.06);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 배치·회전 불가 버저 — 낮은 사각파 한 번 */
+export function playBpkDeny(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = 120;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.06, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.13);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.15);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 내 공격 타격음 — 노이즈 퍽 + 하강 사우투스 */
+export function playBpkAttack(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const nDur = 0.1;
+    const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * nDur), ac.sampleRate);
+    const nd = buf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1600;
+    bp.Q.value = 2;
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(0.08, t0);
+    ng.gain.exponentialRampToValueAtTime(0.001, t0 + nDur);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(ac.destination);
+    src.start(t0);
+    src.stop(t0 + nDur);
+
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(320, t0);
+    osc.frequency.exponentialRampToValueAtTime(140, t0 + 0.12);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.06, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.13);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.15);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 피격음 — 저음 쿵 */
+export function playBpkHurt(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(130, t0);
+    osc.frequency.exponentialRampToValueAtTime(50, t0 + 0.18);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.12, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.2);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.22);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 승리 팡파르 — 상승 아르페지오 (C5 → E5 → G5 → C6) */
+export function playBpkWin(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const t = ac.currentTime + i * 0.09;
+      const osc = ac.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.08, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      osc.connect(g);
+      g.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + 0.28);
+    });
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 패배음 — 하강 3음 (G4 → E4 → C4) */
+export function playBpkLose(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [
+      { freq: 392, at: 0, dur: 0.24 },
+      { freq: 329.63, at: 0.2, dur: 0.24 },
+      { freq: 261.63, at: 0.4, dur: 0.55 },
+    ];
+    for (const { freq, at, dur } of notes) {
+      const t = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.09, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(g);
+      g.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 보상 획득 클링 — 높은 2음 (E6 → A6) */
+export function playBpkPick(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [
+      { freq: 1318.5, at: 0, dur: 0.12 },
+      { freq: 1760, at: 0.07, dur: 0.22 },
+    ];
+    for (const { freq, at, dur } of notes) {
+      const t = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.06, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(g);
+      g.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 가방 확장음 — 지퍼 열리듯 상승 스윕 */
+export function playBpkExpand(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(200, t0);
+    osc.frequency.exponentialRampToValueAtTime(640, t0 + 0.28);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.32);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.35);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
 /** 게임 오버(게이지 소진·추락)음 — 하강 3음 (G4 → E4 → C4) 낙담 멜로디 */
 export function playPandaFail(): void {
   const ac = ensureCtx();
