@@ -298,6 +298,15 @@ function ensureCtx(): AudioContext | null {
 }
 
 /**
+ * 오디오 컨텍스트 미리 깨우기. 효과음이 rAF 루프 등 사용자 제스처 밖에서
+ * 처음 울리는 게임은 시작 버튼(제스처) 핸들러에서 이걸 호출해 둬야
+ * 자동재생 정책에 막혀 소리가 무음으로 새는 일이 없다.
+ */
+export function unlockAudio(): void {
+  ensureCtx();
+}
+
+/**
  * 오타 시 짧은 브레이크(끼익) 효과음.
  * 노이즈 버스트 + 하강 밴드패스 필터. 0.18초, 낮은 음량.
  * 음량·길이는 이 함수의 상수로 조절한다.
@@ -329,6 +338,164 @@ export function playBrake(): void {
     gain.connect(ac.destination);
     src.start();
     src.stop(ac.currentTime + dur);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/* ── 팬더 계단 오르기 효과음 ── */
+
+/** 팬더 점프음 — 위로 튀는 짧은 블립. 아주 자주 울리므로 가볍고 작게 유지 */
+export function playPandaJump(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(420, t0);
+    osc.frequency.exponentialRampToValueAtTime(760, t0 + 0.09);
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.05, t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.13);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.15);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 황금 대나무 획득음 — 상승 2음 스파클 (C6 → E6) */
+export function playPandaItem(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [
+      { freq: 1046.5, at: 0, dur: 0.18 },
+      { freq: 1318.5, at: 0.09, dur: 0.24 },
+    ];
+    for (const { freq, at, dur } of notes) {
+      const t = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.08, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 부스터 발동음 — 사우투스 상승 스윕 + 높은 사인 글리산도 */
+export function playPandaBoost(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const sweep = ac.createOscillator();
+    sweep.type = 'sawtooth';
+    sweep.frequency.setValueAtTime(220, t0);
+    sweep.frequency.exponentialRampToValueAtTime(880, t0 + 0.42);
+    const sg = ac.createGain();
+    sg.gain.setValueAtTime(0.0001, t0);
+    sg.gain.exponentialRampToValueAtTime(0.06, t0 + 0.05);
+    sg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.48);
+    sweep.connect(sg);
+    sg.connect(ac.destination);
+    sweep.start(t0);
+    sweep.stop(t0 + 0.5);
+
+    const gliss = ac.createOscillator();
+    gliss.type = 'sine';
+    gliss.frequency.setValueAtTime(660, t0 + 0.08);
+    gliss.frequency.exponentialRampToValueAtTime(1320, t0 + 0.4);
+    const gg = ac.createGain();
+    gg.gain.setValueAtTime(0.0001, t0 + 0.08);
+    gg.gain.exponentialRampToValueAtTime(0.05, t0 + 0.13);
+    gg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.45);
+    gliss.connect(gg);
+    gg.connect(ac.destination);
+    gliss.start(t0 + 0.08);
+    gliss.stop(t0 + 0.5);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 돌 충돌음 — 저음 쿵(사인 하강) + 로우패스 노이즈 퍽 */
+export function playPandaCrash(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const thud = ac.createOscillator();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(140, t0);
+    thud.frequency.exponentialRampToValueAtTime(50, t0 + 0.2);
+    const tg = ac.createGain();
+    tg.gain.setValueAtTime(0.14, t0);
+    tg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+    thud.connect(tg);
+    tg.connect(ac.destination);
+    thud.start(t0);
+    thud.stop(t0 + 0.25);
+
+    const nDur = 0.18;
+    const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * nDur), ac.sampleRate);
+    const nd = buf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 700;
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(0.09, t0);
+    ng.gain.exponentialRampToValueAtTime(0.001, t0 + nDur);
+    src.connect(lp);
+    lp.connect(ng);
+    ng.connect(ac.destination);
+    src.start(t0);
+    src.stop(t0 + nDur);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 게임 오버(게이지 소진·추락)음 — 하강 3음 (G4 → E4 → C4) 낙담 멜로디 */
+export function playPandaFail(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [
+      { freq: 392, at: 0, dur: 0.22 },
+      { freq: 329.63, at: 0.18, dur: 0.22 },
+      { freq: 261.63, at: 0.36, dur: 0.5 },
+    ];
+    for (const { freq, at, dur } of notes) {
+      const t = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.09, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
   } catch {
     // 사운드 실패는 게임에 영향 없음
   }

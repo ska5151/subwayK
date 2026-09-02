@@ -1,6 +1,7 @@
 import { lazy, type ComponentType } from 'react';
 import SubwayGame from './subway/SubwayGame';
 import TrainStopGame from './train-stop/TrainStopGame';
+import PandaStairsGame from './panda-stairs/PandaStairsGame';
 
 // three.js(무거움)를 쓰는 게임은 진입할 때만 내려받도록 코드 분할
 const DriveGame = lazy(() => import('./drive/DriveGame'));
@@ -41,5 +42,12 @@ export const GAMES: GameDef[] = [
     name: '3D 운전 연습',
     desc: '핸들과 페달로 면허 시험 코스에 도전하세요',
     Component: DriveGame,
+  },
+  {
+    id: 'panda-stairs',
+    icon: '🐼',
+    name: '팬더 계단 오르기',
+    desc: '좌우 방향을 맞춰 점프! 끝없는 계단을 올라 보세요',
+    Component: PandaStairsGame,
   },
 ];

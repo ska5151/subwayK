@@ -45,3 +45,23 @@ body {
     transform: translate(-20px, -12px) scale(0.3);
   }
 }
+
+/* ── 팬더 계단 오르기: 상태 키프레임 (psg- 접두사) ── */
+
+/* 피격 후 무적 시간 동안 팬더 깜빡임 */
+@keyframes psg-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* 황금 대나무 반짝임(커졌다 작아지기) */
+@keyframes psg-glow {
+  0%,
+  100% {
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    transform: translateX(-50%) scale(1.12);
+  }
+}
