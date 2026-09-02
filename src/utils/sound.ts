@@ -472,6 +472,148 @@ export function playPandaCrash(): void {
   }
 }
 
+/* ── 국경 검문소 효과음 ── */
+
+/**
+ * 도장 찍는 소리 — 저음 쿵(사인 하강 + 노이즈 퍽) 뒤에 판정음.
+ * 승인이면 밝은 띵(A5), 거부면 낮고 둔탁한 음(D4).
+ */
+export function playBorderStamp(approve: boolean): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+
+    // 도장 쿵
+    const thud = ac.createOscillator();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(150, t0);
+    thud.frequency.exponentialRampToValueAtTime(60, t0 + 0.12);
+    const tg = ac.createGain();
+    tg.gain.setValueAtTime(0.14, t0);
+    tg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.14);
+    thud.connect(tg);
+    tg.connect(ac.destination);
+    thud.start(t0);
+    thud.stop(t0 + 0.16);
+
+    const nDur = 0.08;
+    const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * nDur), ac.sampleRate);
+    const nd = buf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 900;
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(0.07, t0);
+    ng.gain.exponentialRampToValueAtTime(0.001, t0 + nDur);
+    src.connect(lp);
+    lp.connect(ng);
+    ng.connect(ac.destination);
+    src.start(t0);
+    src.stop(t0 + nDur);
+
+    // 판정음
+    const tone = ac.createOscillator();
+    tone.type = 'triangle';
+    tone.frequency.value = approve ? 880 : 293.66;
+    const toneDur = approve ? 0.3 : 0.22;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0 + 0.1);
+    g.gain.exponentialRampToValueAtTime(0.06, t0 + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.1 + toneDur);
+    tone.connect(g);
+    g.connect(ac.destination);
+    tone.start(t0 + 0.1);
+    tone.stop(t0 + 0.15 + toneDur);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 오판(경고장) 버저 — 낮은 사각파 2연타 */
+export function playBorderBuzz(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    for (const at of [0, 0.18]) {
+      const t = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = 130;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.07, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + 0.15);
+    }
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 동전(뇌물) 소리 — 높은 2음 클링 (E6 → A6) */
+export function playBorderCoin(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [
+      { freq: 1318.5, at: 0, dur: 0.12 },
+      { freq: 1760, at: 0.07, dur: 0.2 },
+    ];
+    for (const { freq, at, dur } of notes) {
+      const t = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.06, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 하루 마감 차임 — 상승 3음 (C5 → E5 → G5) */
+export function playBorderDayEnd(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [
+      { freq: 523.25, at: 0, dur: 0.3 },
+      { freq: 659.25, at: 0.15, dur: 0.3 },
+      { freq: 783.99, at: 0.3, dur: 0.5 },
+    ];
+    for (const { freq, at, dur } of notes) {
+      const t = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.08, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
 /** 게임 오버(게이지 소진·추락)음 — 하강 3음 (G4 → E4 → C4) 낙담 멜로디 */
 export function playPandaFail(): void {
   const ac = ensureCtx();
