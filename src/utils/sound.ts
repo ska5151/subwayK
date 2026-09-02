@@ -158,6 +158,126 @@ export function playTrainStop(): void {
   }
 }
 
+/**
+ * 차량 출발음 — 시동 부릉(저음 사우투스 상승) + 배기 노이즈.
+ * 운전 게임에서 정지 상태에서 출발할 때 재생한다.
+ */
+export function playCarStart(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const dur = 0.7;
+    // 엔진 회전 상승: 사우투스 2개(디튠)로 부릉 질감
+    for (const detune of [0, 7]) {
+      const osc = ac.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(48, t0);
+      osc.frequency.exponentialRampToValueAtTime(115, t0 + dur);
+      osc.detune.value = detune;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.07, t0 + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur);
+    }
+    // 배기 노이즈 살짝
+    const nDur = 0.35;
+    const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * nDur), ac.sampleRate);
+    const nd = buf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 500;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.05, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + nDur);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(ac.destination);
+    src.start(t0);
+    src.stop(t0 + nDur);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 차량 브레이크음 — 중간 길이(0.35초) 스키드. 브레이크 페달을 밟는 순간 재생 */
+export function playCarBrake(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const dur = 0.35;
+    const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate);
+    const nd = buf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1800, t0);
+    bp.frequency.exponentialRampToValueAtTime(800, t0 + dur);
+    bp.Q.value = 8;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.1, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(ac.destination);
+    src.start(t0);
+    src.stop(t0 + dur);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 차량 정지음 — 완전히 멈추는 순간의 낮은 덜컹 + 짧은 마찰 휘익 */
+export function playCarStop(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    // 저음 덜컹
+    const osc = ac.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(95, t0);
+    osc.frequency.exponentialRampToValueAtTime(45, t0 + 0.16);
+    const og = ac.createGain();
+    og.gain.setValueAtTime(0.12, t0);
+    og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+    osc.connect(og);
+    og.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.2);
+    // 짧은 마찰 노이즈
+    const dur = 0.22;
+    const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate);
+    const nd = buf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 900;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.06, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(ac.destination);
+    src.start(t0);
+    src.stop(t0 + dur);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
 /** 도착 햅틱 (짧은 진동 1회). 미지원 브라우저(iOS 사파리 등)에서는 무시된다 */
 export function vibrateShort(): void {
   try {

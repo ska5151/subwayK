@@ -1,6 +1,9 @@
-import type { ComponentType } from 'react';
+import { lazy, type ComponentType } from 'react';
 import SubwayGame from './subway/SubwayGame';
 import TrainStopGame from './train-stop/TrainStopGame';
+
+// three.js(무거움)를 쓰는 게임은 진입할 때만 내려받도록 코드 분할
+const DriveGame = lazy(() => import('./drive/DriveGame'));
 
 /**
  * 게임 레지스트리 — 메인 화면의 게임 목록은 이 배열로 그려진다.
@@ -31,5 +34,12 @@ export const GAMES: GameDef[] = [
     name: '기차 정지 타이밍',
     desc: '100m 정지선에 딱 맞춰 브레이크를 밟으세요',
     Component: TrainStopGame,
+  },
+  {
+    id: 'drive',
+    icon: '🚙',
+    name: '3D 운전 연습',
+    desc: '핸들과 페달로 면허 시험 코스에 도전하세요',
+    Component: DriveGame,
   },
 ];
