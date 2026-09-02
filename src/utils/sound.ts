@@ -614,6 +614,99 @@ export function playBorderDayEnd(): void {
   }
 }
 
+/* ── 스피드 N-Back 효과음 ── */
+
+/** 자극 등장 틱 — 매 트라이얼마다 울리므로 아주 짧고 작게 */
+export function playNbackTick(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 660;
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.02, t0 + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.05);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.06);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 정답 타격음 — D5에서 A5로 솟는 밝은 블립 */
+export function playNbackHit(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, t0);
+    osc.frequency.exponentialRampToValueAtTime(880, t0 + 0.1);
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(0.12, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.14);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 오답음 — 낮게 갈리는 사우투스 하강 (오경보·놓침 공용) */
+export function playNbackMiss(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(150, t0);
+    osc.frequency.linearRampToValueAtTime(90, t0 + 0.15);
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(0.1, t0);
+    gain.gain.linearRampToValueAtTime(0.001, t0 + 0.15);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.17);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 피버 발동음 — 빠른 상승 아르페지오 (C5 → E5 → G5 → C6) */
+export function playNbackFever(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const t = ac.currentTime + i * 0.07;
+      const osc = ac.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.08, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + 0.25);
+    });
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
 /** 게임 오버(게이지 소진·추락)음 — 하강 3음 (G4 → E4 → C4) 낙담 멜로디 */
 export function playPandaFail(): void {
   const ac = ensureCtx();

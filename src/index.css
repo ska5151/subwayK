@@ -65,3 +65,31 @@ body {
     transform: translateX(-50%) scale(1.12);
   }
 }
+
+/* ── 스피드 N-Back: 네온 키프레임 (nbk- 접두사) ── */
+
+/* 콤보 5+ 워밍업 글로우 — 그리드 테두리가 은은히 숨쉰다 */
+@keyframes nbk-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 26px rgba(34, 211, 238, 0.5);
+  }
+}
+
+/* 피버(콤보 10+) — 시안↔퍼플 네온이 강하게 맥동 */
+@keyframes nbk-fever {
+  0%,
+  100% {
+    box-shadow:
+      0 0 22px rgba(34, 211, 238, 0.55),
+      inset 0 0 14px rgba(34, 211, 238, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 0 40px rgba(167, 139, 250, 0.75),
+      inset 0 0 22px rgba(167, 139, 250, 0.3);
+  }
+}
