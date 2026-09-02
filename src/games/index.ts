@@ -5,6 +5,7 @@ import PandaStairsGame from './panda-stairs/PandaStairsGame';
 import BorderCheckGame from './border-check/BorderCheckGame';
 import NBackGame from './nback/NBackGame';
 import BackpackGame from './backpack/BackpackGame';
+import KitchenRushGame from './kitchen/KitchenRushGame';
 
 // three.js(무거움)를 쓰는 게임은 진입할 때만 내려받도록 코드 분할
 const DriveGame = lazy(() => import('./drive/DriveGame'));
@@ -73,5 +74,12 @@ export const GAMES: GameDef[] = [
     name: '백팩 던전',
     desc: '테트리스처럼 가방을 채워 자동 전투! 인벤토리 로그라이크',
     Component: BackpackGame,
+  },
+  {
+    id: 'kitchen',
+    icon: '🍳',
+    name: '키친 러시',
+    desc: '주문 폭탄! 레시피 순서대로 재료를 연타하는 초스피드 요리',
+    Component: KitchenRushGame,
   },
 ];

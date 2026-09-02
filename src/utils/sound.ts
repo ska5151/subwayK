@@ -970,3 +970,191 @@ export function playPandaFail(): void {
     // 사운드 실패는 게임에 영향 없음
   }
 }
+
+/* ── 키친 러시 효과음 ── */
+
+/** 재료 올리기 — 도마 위 '탁' 블립. 연타 시 계속 울리므로 가볍고 짧게 */
+export function playKitchenTap(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, t);
+    osc.frequency.exponentialRampToValueAtTime(720, t + 0.06);
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.09, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(t);
+    osc.stop(t + 0.12);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 요리 완성·서빙 — 주방 벨 '띵동' 상승 2음 (G5 → C6) */
+export function playKitchenDone(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [
+      { freq: 783.99, at: 0, dur: 0.16 },
+      { freq: 1046.5, at: 0.09, dur: 0.4 },
+    ];
+    for (const { freq, at, dur } of notes) {
+      const t = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.11, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 오타 버저 — 낮은 톱니파 '삑'. 접시가 꼬였음을 알린다 */
+export function playKitchenWrong(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    const dur = 0.22;
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(150, t);
+    osc.frequency.exponentialRampToValueAtTime(95, t + dur);
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.1, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 쓰레기통 — 노이즈 '푹' 버리는 소리 (하강 로우패스) */
+export function playKitchenTrash(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const dur = 0.18;
+    const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource();
+    src.buffer = buffer;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1600, ac.currentTime);
+    lp.frequency.exponentialRampToValueAtTime(220, ac.currentTime + dur);
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(0.14, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    src.connect(lp);
+    lp.connect(gain);
+    gain.connect(ac.destination);
+    src.start();
+    src.stop(ac.currentTime + dur);
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 러시 아워 발동 — 상승 아르페지오 팡파르 (C5 E5 G5 C6) */
+export function playKitchenFever(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const freqs = [523.25, 659.25, 783.99, 1046.5];
+    freqs.forEach((freq, i) => {
+      const t = ac.currentTime + i * 0.08;
+      const osc = ac.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = freq;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.06, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + 0.35);
+    });
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 주문 놓침 — 하강 2음 (E4 → C4) + 손님 떠나는 낙담 */
+export function playKitchenFail(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [
+      { freq: 329.63, at: 0, dur: 0.2 },
+      { freq: 261.63, at: 0.16, dur: 0.42 },
+    ];
+    for (const { freq, at, dur } of notes) {
+      const t = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.09, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
+
+/** 주방 마감(게임 오버) — 하강 4음 마무리 멜로디 */
+export function playKitchenOver(): void {
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const notes = [
+      { freq: 523.25, at: 0, dur: 0.2 },
+      { freq: 392, at: 0.16, dur: 0.2 },
+      { freq: 329.63, at: 0.32, dur: 0.2 },
+      { freq: 261.63, at: 0.48, dur: 0.55 },
+    ];
+    for (const { freq, at, dur } of notes) {
+      const t = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.09, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  } catch {
+    // 사운드 실패는 게임에 영향 없음
+  }
+}
